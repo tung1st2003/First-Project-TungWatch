@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../Api/Api";
 import Sidebar from "../components/Sidebar";
+import { toast } from "react-toastify";
 
 function CheckoutPage() {
   const [cart, setCart] = useState(null);
@@ -10,16 +11,21 @@ function CheckoutPage() {
   const userId = localStorage.getItem("userId");
 
   useEffect(() => {
-    api.get(`/carts/${userId}`).then((res) => setCart(res.data.data));
-  }, []);
+    if (!userId) return;
+    api
+      .get(`/carts/${userId}`)
+      .then((res) => setCart(res.data.data))
+      .catch(() => toast.error("Không thể tải giỏ hàng!"));
+  }, [userId]);
+
   const handleCheckout = async () => {
     if (!address.trim()) {
-      alert("Vui lòng nhập địa chỉ giao hàng!");
+      toast("Vui lòng nhập địa chỉ giao hàng!");
       return;
     }
 
     if (!cart || !cart.items.length) {
-      alert("Giỏ hàng trống!");
+      toast.error("Giỏ hàng trống!");
       return;
     }
 
@@ -31,17 +37,17 @@ function CheckoutPage() {
         quantity: item.quantity,
       })),
     };
-    console.log(orderData);
 
     try {
-      const res = await api.post("/orders", orderData);
-      console.log(orderData);
+      await api.post("/orders", orderData);
 
-      alert("Đặt hàng thành công!");
-      navigate("/homePage");
+      await api.delete(`/carts/${userId}/clear`);
+
+      toast.success("Đặt hàng thành công! Đang trở về trang chủ...");
+      setTimeout(() => navigate("/homePage"), 2000);
     } catch (error) {
       console.error("Lỗi khi đặt hàng:", error);
-      alert("Đặt hàng thất bại!");
+      toast.error("Đặt hàng thất bại!");
     }
   };
 

@@ -10,6 +10,8 @@ function Login() {
 
   useEffect(() => {
     localStorage.removeItem("token");
+    localStorage.removeItem("role");
+    localStorage.removeItem("userId");
   }, []);
 
   const handleSubmit = async () => {
@@ -22,12 +24,14 @@ function Login() {
       const response = await api.post("/auth/login", { username, password });
       const token = response.data.data.token;
       const userId = response.data.data.userResponse.userId;
+      const role = response.data.data.userResponse.role;
       console.log(response);
+      localStorage.setItem("role", role);
 
       localStorage.setItem("token", token);
       localStorage.setItem("userId", userId);
 
-      navigate("/dashboard");
+      navigate("/homePage");
     } catch (err) {
       setMessage(err.response.data.message || "Đăng nhập thất bại");
     }

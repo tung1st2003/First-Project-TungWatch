@@ -7,11 +7,9 @@ function ProductsManage() {
   const [products, setProducts] = useState([]);
   const [page, setPage] = useState(0);
   const [pageInfo, setPageInfo] = useState({ totalPages: 1 });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [editingProduct, setEditingProduct] = useState(null);
+  const [addingProduct, setAddingProduct] = useState(false);
   const [searchKeyword, setSearchKeyword] = useState("");
-
   const [formData, setFormData] = useState({
     name: "",
     description: "",
@@ -19,65 +17,37 @@ function ProductsManage() {
     imageUrl: "",
     stock: 0,
   });
+
   const fetchProducts = async (keyword = "", pageNo = page) => {
     try {
-      setLoading(true);
       const res = await api.get("/products/search", {
-        params: { keyword, pageNo, pageSize: 8 },
+        params: { keyword, pageNo, pageSize: 10 },
       });
       const data = res.data.data;
-      setProducts(data.content);
-      setPageInfo(data.page);
+      setProducts(data.content || []);
+      setPageInfo(data.page || { totalPages: 1 });
     } catch (err) {
       console.error(err);
-      setError("Không thể tải danh sách sản phẩm!");
-    } finally {
-      setLoading(false);
+      toast.error("Không thể tải danh sách sản phẩm!");
     }
   };
 
   useEffect(() => {
     fetchProducts();
-  }, [page]);
+  }, [page, searchKeyword]);
 
   const handleDelete = async (productId) => {
-    const confirmDelete = window.confirm(
-      "Bạn chắc chắn muốn xóa sản phẩm này?"
-    );
-    if (!confirmDelete) return;
-
+    if (!window.confirm("Bạn chắc chắn muốn xóa sản phẩm này?")) return;
     try {
       await api.delete(`/products/${productId}`);
       toast.success("Xóa sản phẩm thành công!");
-      setProducts((prev) => prev.filter((p) => p.productId !== productId));
+      fetchProducts();
     } catch (err) {
       console.error(err);
       toast.error("Xóa sản phẩm thất bại!");
     }
   };
 
-  const handleEditClick = (product) => {
-    setEditingProduct(product);
-    setFormData({
-      name: product.name,
-      description: product.description,
-      price: product.price,
-      imageUrl: product.imageUrl,
-      stock: product.stock,
-    });
-  };
-
-  const handleSave = async () => {
-    try {
-      await api.post(`/products/update/${editingProduct.productId}`, formData);
-      toast.success("Sửa sản phẩm thành công!");
-      setEditingProduct(null);
-      fetchProducts();
-    } catch (err) {
-      console.error(err);
-      toast.error("Sửa sản phẩm thất bại!");
-    }
-  };
   const handleFormChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({
@@ -85,164 +55,224 @@ function ProductsManage() {
       [name]: name === "price" || name === "stock" ? Number(value) : value,
     }));
   };
+
   const handleSearchChange = (e) => {
-    const value = e.target.value;
-    setSearchKeyword(value);
+    setSearchKeyword(e.target.value);
     setPage(0);
-    fetchProducts(value, 0);
+  };
+
+  const handleSave = async () => {
+    try {
+      if (editingProduct) {
+        await api.post(
+          `/products/update/${editingProduct.productId}`,
+          formData
+        );
+        toast.success("Cập nhật sản phẩm thành công!");
+      } else if (addingProduct) {
+        await api.post("/products", formData);
+        toast.success("Thêm sản phẩm thành công!");
+      }
+      setEditingProduct(null);
+      setAddingProduct(false);
+      fetchProducts();
+    } catch (err) {
+      console.error(err);
+      toast.error("Lưu sản phẩm thất bại!");
+    }
   };
 
   return (
-    <div className="flex min-h-screen bg-gray-100">
+    <div className="flex flex-col md:flex-row min-h-screen bg-gradient-to-br from-[#e0f7fa] to-[#f1f8e9] text-gray-900">
       <Sidebar />
-      <div className="flex-1 p-8 relative">
-        <h1 className="text-2xl font-bold mb-6  text-blue-600 text-center">
+
+      <div className="flex-1 p-6 md:p-10">
+        <h1 className="text-3xl font-extrabold text-center mb-8 bg-gradient-to-r from-teal-400 to-green-500 bg-clip-text text-transparent">
           Quản lý sản phẩm
         </h1>
-        <div className="mb-4 text-center">
+
+        <div className="flex justify-center mb-6 gap-4 flex-wrap">
           <input
             type="text"
-            placeholder="Nhập sản phẩm muốn tìm"
+            placeholder="🔍 Tìm kiếm sản phẩm..."
             value={searchKeyword}
             onChange={handleSearchChange}
-            className="border border-gray-300 rounded-md p-2 w-1/2"
+            className="w-full sm:w-2/3 md:w-1/2 bg-white/80 backdrop-blur-md border border-teal-200 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-teal-400 placeholder-gray-400 shadow-md transition-all"
           />
+          <button
+            onClick={() => setAddingProduct(true)}
+            className="px-5 py-2 bg-gradient-to-r from-teal-400 to-green-400 text-white rounded-xl shadow-md hover:opacity-90 transition"
+          >
+            + Thêm sản phẩm
+          </button>
         </div>
 
-        {loading && (
-          <p className="text-center text-gray-500">Đang tải dữ liệu...</p>
-        )}
-        {error && <p className="text-center text-red-500">{error}</p>}
-
-        <div className="overflow-x-auto shadow-lg rounded-2xl bg-white">
-          <table className="min-w-full border border-gray-200 text-sm">
-            <thead className="bg-blue-600 text-white">
+        {/* Bảng sản phẩm */}
+        <div className="overflow-x-auto bg-white/80 backdrop-blur-md shadow-xl rounded-2xl border border-gray-200">
+          <table className="min-w-full text-sm">
+            <thead className="bg-gradient-to-r from-teal-400 to-green-400 text-white">
               <tr>
-                <th className="py-3 px-4 text-left">ID</th>
                 <th className="py-3 px-4 text-left">Tên sản phẩm</th>
-                <th className="py-3 px-4 text-left hidden md:table-cell">
+                <th className="py-3 px-4 text-left hidden lg:table-cell">
                   Mô tả
                 </th>
                 <th className="py-3 px-4 text-left">Giá</th>
-                <th className="py-3 px-4 text-left hidden sm:table-cell">
-                  Hình ảnh
-                </th>
-                <th className="py-3 px-4 text-left hidden sm:table-cell">
+                <th className="py-3 px-4 text-left hidden md:table-cell">
                   Tồn kho
                 </th>
-                <th className="py-3 px-4 text-center">Action</th>
+                <th className="py-3 px-4 text-center hidden md:table-cell">
+                  Ảnh
+                </th>
+                <th className="py-3 px-4 text-center">Thao tác</th>
               </tr>
             </thead>
-
             <tbody>
-              {products.map((p, index) => (
-                <tr
-                  key={p.productId}
-                  className={`border-b border-gray-100 hover:bg-gray-50 ${
-                    index % 2 === 0 ? "bg-gray-50" : "bg-white"
-                  }`}
-                >
-                  <td className="px-4 py-3">{p.productId}</td>
-                  <td className="px-4 py-3">{p.name}</td>
-                  <td className="px-4 py-3 hidden md:table-cell">
-                    {p.description}
-                  </td>
-                  <td className="px-4 py-3">{p.price.toLocaleString()} ₫</td>
-
-                  <td className="px-4 py-3 hidden sm:table-cell">
-                    <img
-                      src={`/images/${p.imageUrl}`}
-                      alt={p.name}
-                      className="w-16 h-16 object-cover rounded-md"
-                    />
-                  </td>
-
-                  <td className="px-4 py-3 hidden sm:table-cell">{p.stock}</td>
-
-                  <td className="px-4 py-3 text-center space-x-2">
-                    <button
-                      onClick={() => handleEditClick(p)}
-                      className="px-3 py-1 bg-yellow-400 text-white rounded-lg hover:bg-yellow-500 transition"
-                    >
-                      Sửa
-                    </button>
-
-                    <button
-                      onClick={() => handleDelete(p.productId)}
-                      className="px-3 py-1 bg-red-500 text-white rounded-lg hover:bg-red-600 transition"
-                    >
-                      Xóa
-                    </button>
+              {products.length > 0 ? (
+                products.map((p, index) => (
+                  <tr
+                    key={p.productId}
+                    className={`border-b border-gray-100 hover:bg-teal-50 transition-all ${
+                      index % 2 === 0 ? "bg-white/70" : "bg-white/90"
+                    }`}
+                  >
+                    <td className="px-4 py-3 font-medium align-middle">
+                      {p.name}
+                    </td>
+                    <td className="px-4 py-3 hidden lg:table-cell truncate max-w-xs align-middle">
+                      {p.description}
+                    </td>
+                    <td className="px-4 py-3 text-teal-700 font-semibold align-middle">
+                      {p.price.toLocaleString()} ₫
+                    </td>
+                    <td className="px-4 py-3 hidden md:table-cell align-middle">
+                      {p.stock}
+                    </td>
+                    <td className="px-4 py-3 hidden md:table-cell text-center align-middle">
+                      <div className="flex justify-center items-center">
+                        <img
+                          src={`/images/${p.imageUrl}`}
+                          alt={p.name}
+                          className="w-16 h-16 object-cover rounded-lg border border-gray-200 shadow-sm"
+                        />
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-center align-middle">
+                      <div className="flex justify-center items-center gap-2">
+                        <button
+                          onClick={() => {
+                            setEditingProduct(p);
+                            setFormData({
+                              name: p.name,
+                              description: p.description,
+                              price: p.price,
+                              imageUrl: p.imageUrl,
+                              stock: p.stock,
+                            });
+                            setAddingProduct(false);
+                          }}
+                          className="px-3 py-1 bg-yellow-400 text-white rounded-md hover:bg-yellow-500 transition"
+                        >
+                          Sửa
+                        </button>
+                        <button
+                          onClick={() => handleDelete(p.productId)}
+                          className="px-3 py-1 bg-red-500 text-white rounded-md hover:bg-red-600 transition"
+                        >
+                          Xóa
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td
+                    colSpan="6"
+                    className="text-center text-gray-500 py-5 italic"
+                  >
+                    Không có sản phẩm nào.
                   </td>
                 </tr>
-              ))}
+              )}
             </tbody>
           </table>
-
-          {editingProduct && (
-            <div className="absolute inset-0 w-full h-full bg-black/50 flex items-center justify-center z-50">
-              <div className="bg-white p-6 rounded-xl shadow-lg w-full max-w-md">
-                <h2 className="text-xl font-bold mb-4">Sửa sản phẩm</h2>
-
-                {["name", "description", "price", "imageUrl", "stock"].map(
-                  (field) => (
-                    <div className="mb-3" key={field}>
-                      <label className="block text-sm font-medium mb-1">
-                        {field}
-                      </label>
-                      <input
-                        type={
-                          field === "price" || field === "stock"
-                            ? "number"
-                            : "text"
-                        }
-                        name={field}
-                        value={formData[field]}
-                        onChange={handleFormChange}
-                        className="w-full p-2 border border-gray-300 rounded-md"
-                      />
-                    </div>
-                  )
-                )}
-
-                <div className="flex justify-end space-x-2 mt-4">
-                  <button
-                    onClick={() => setEditingProduct(null)}
-                    className="px-4 py-2 bg-gray-300 rounded-md hover:bg-gray-400"
-                  >
-                    Hủy
-                  </button>
-                  <button
-                    onClick={handleSave}
-                    className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-                  >
-                    Lưu
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
 
-        <div className="flex justify-center mt-6 gap-4">
+        {/* Phân trang */}
+        <div className="flex justify-center items-center gap-4 py-6 flex-wrap">
           <button
             disabled={page === 0}
-            onClick={() => setPage(page - 1)}
-            className="bg-gray-300 hover:bg-gray-400 px-3 py-2 rounded-lg disabled:opacity-50"
+            onClick={() => setPage((prev) => prev - 1)}
+            className="px-4 py-2 bg-white/70 hover:bg-white/90 border border-teal-300 rounded-lg shadow-sm disabled:opacity-50 transition-all"
           >
-            Trang trước
+            ⬅ Trang trước
           </button>
-          <span className="text-gray-700 font-medium">
+          <span className="text-gray-700 font-semibold">
             Trang {page + 1} / {pageInfo.totalPages}
           </span>
           <button
-            disabled={page + 1 === pageInfo.totalPages}
-            onClick={() => setPage(page + 1)}
-            className="bg-gray-300 hover:bg-gray-400 px-3 py-2 rounded-lg disabled:opacity-50"
+            disabled={page + 1 >= pageInfo.totalPages}
+            onClick={() => setPage((prev) => prev + 1)}
+            className="px-4 py-2 bg-white/70 hover:bg-white/90 border border-teal-300 rounded-lg shadow-sm disabled:opacity-50 transition-all"
           >
-            Trang sau
+            Trang sau ➡
           </button>
         </div>
+
+        {/* Form thêm / sửa */}
+        {(editingProduct || addingProduct) && (
+          <div className="bg-white/90 backdrop-blur-md rounded-2xl shadow-xl p-6 mt-6 border border-gray-200 max-w-3xl mx-auto">
+            <h2 className="text-xl font-bold text-teal-600 mb-4 text-center">
+              {addingProduct ? "Thêm sản phẩm" : "Chỉnh sửa sản phẩm"}
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {["name", "description", "price", "stock", "imageUrl"].map(
+                (key) => (
+                  <div key={key}>
+                    <label className="block text-sm font-medium mb-1 text-gray-700 capitalize">
+                      {key}
+                    </label>
+                    <input
+                      type={
+                        key === "price" || key === "stock" ? "number" : "text"
+                      }
+                      name={key}
+                      value={formData[key]}
+                      onChange={handleFormChange}
+                      className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-300 outline-none"
+                    />
+                  </div>
+                )
+              )}
+            </div>
+            {formData.imageUrl && (
+              <div className="text-center mt-4">
+                <img
+                  src={`/images/${formData.imageUrl}`}
+                  alt="Preview"
+                  className="w-24 h-24 object-cover rounded-lg border border-gray-200 shadow-sm mx-auto"
+                />
+              </div>
+            )}
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                onClick={() => {
+                  setAddingProduct(false);
+                  setEditingProduct(null);
+                }}
+                className="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300 transition"
+              >
+                Hủy
+              </button>
+              <button
+                onClick={handleSave}
+                className="px-4 py-2 bg-gradient-to-r from-teal-400 to-green-400 text-white rounded-lg hover:opacity-90 transition"
+              >
+                Lưu
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

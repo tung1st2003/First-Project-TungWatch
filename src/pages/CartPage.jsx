@@ -22,21 +22,18 @@ function CartPage() {
     fetchCart();
   }, []);
 
-  const handleQuantityChange = async (cartItemId, delta, currentQty) => {
+  const handleQuantityChange = async (cartIemId, delta, currentQty) => {
     const newQty = Math.max(1, currentQty + delta);
-
     try {
       const res = await api.post("/carts/add-cart", {
-        cartIemId: cartItemId, // 👈 đổi đúng tên field theo Swagger
+        cartIemId,
         quantity: newQty,
       });
-
       console.log("Cập nhật thành công:", res.data);
-
       setCart((prev) => ({
         ...prev,
         items: prev.items.map((item) =>
-          item.itemId === cartItemId ? { ...item, quantity: newQty } : item
+          item.itemId === cartIemId ? { ...item, quantity: newQty } : item
         ),
       }));
     } catch (err) {
@@ -56,7 +53,6 @@ function CartPage() {
           (item) => item.product.productId !== productId
         ),
       }));
-      console.log("Đã xóa sản phẩm khỏi giỏ hàng");
     } catch (err) {
       console.error("Lỗi khi xóa sản phẩm:", err);
     }
@@ -66,7 +62,6 @@ function CartPage() {
     try {
       await api.delete(`/carts/${userId}/clear`);
       setCart((prev) => ({ ...prev, items: [] }));
-      console.log("Đã xóa toàn bộ giỏ hàng");
     } catch (err) {
       console.error("Lỗi khi xóa toàn bộ giỏ:", err);
     }
@@ -78,17 +73,20 @@ function CartPage() {
 
   if (!cart || cart.items.length === 0)
     return (
-      <div className="max-w-5xl mx-auto mt-10 p-6 bg-gray-50 rounded-xl">
-        <div className="flex justify-end">
+      <div className="min-h-screen bg-gradient-to-b from-[#e0f7fa] to-[#f1f8e9] flex flex-col items-center justify-center text-gray-700">
+        <div className="bg-white/80 backdrop-blur-md rounded-2xl shadow-lg p-10 text-center w-[90%] max-w-lg">
+          <h2 className="text-2xl font-bold mb-2 text-teal-600">
+            Giỏ hàng của bạn đang trống!
+          </h2>
+          <p className="text-gray-500 mb-6">
+            Hãy thêm sản phẩm yêu thích vào giỏ hàng để tiếp tục nhé 💚
+          </p>
           <button
             onClick={() => navigate("/homePage")}
-            className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white font-semibold rounded-lg shadow-md"
+            className="bg-gradient-to-r from-teal-400 to-teal-500 hover:from-teal-500 hover:to-teal-600 text-white px-6 py-3 rounded-lg font-semibold shadow-md transition-all"
           >
             ⤶ Quay lại mua hàng
           </button>
-        </div>
-        <div className="text-center text-gray-500 text-lg font-medium mt-10">
-          Giỏ hàng trống.
         </div>
       </div>
     );
@@ -99,47 +97,45 @@ function CartPage() {
   );
 
   return (
-    <div className="flex">
-      <div>
-        <Sidebar />
-      </div>
+    <div className="flex min-h-screen bg-gradient-to-b from-[#e0f7fa] to-[#f1f8e9]">
+      <Sidebar />
 
-      <div className="flex-1 mt-6 px-4 sm:px-6 lg:px-10">
-        <div className="mt-10 p-2 md:px-6 bg-gradient-to-b from-[#e0f7fa] to-[#f1f8e9] rounded-xl shadow-md">
-          <h2 className="text-2xl font-bold text-gray-800 mb-6 text-center">
-            Giỏ hàng của bạn
+      <div className="flex-1 p-8">
+        <div className="bg-white/90 backdrop-blur-md rounded-2xl shadow-xl p-8 border border-gray-100 max-w-5xl mx-auto">
+          <h2 className="text-3xl font-extrabold text-teal-600 mb-8 text-center drop-shadow-sm">
+            🛒 Giỏ hàng của bạn
           </h2>
 
-          <div className="space-y-4">
+          <div className="space-y-6">
             {cart.items.map((item) => (
               <div
                 key={item.itemId}
-                className="flex items-center justify-between bg-white rounded-lg shadow-sm p-4 hover:shadow-md transition"
+                className="flex flex-col sm:flex-row items-center justify-between bg-white rounded-2xl shadow-md p-5 hover:shadow-lg transition-all border border-gray-100"
               >
-                <div className="flex items-center">
+                <div className="flex items-center gap-4">
                   <img
                     src={`/images/${item.product.imageUrl.trim()}`}
                     alt={item.product.name}
-                    className="w-24 h-24 object-contain rounded-lg bg-gray-100 mr-4"
+                    className="w-28 h-28 object-cover rounded-xl bg-gray-100"
                   />
                   <div>
                     <h3 className="text-lg font-semibold text-gray-800">
                       {item.product.name}
                     </h3>
                     <p className="text-emerald-600 font-semibold mt-2">
-                      {item.product.price}₫
+                      {item.product.price.toLocaleString()}₫
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center md:space-x-2">
+                <div className="flex items-center gap-3 mt-4 sm:mt-0">
                   <button
                     onClick={() =>
                       handleQuantityChange(item.itemId, -1, item.quantity)
                     }
                     className="px-3 py-1 bg-gray-200 rounded-lg hover:bg-gray-300 text-gray-700 font-bold"
                   >
-                    -
+                    −
                   </button>
                   <span className="w-8 text-center font-medium">
                     {item.quantity}
@@ -155,7 +151,7 @@ function CartPage() {
 
                   <button
                     onClick={() => handleRemoveItem(item.product.productId)}
-                    className="ml-3 text-red-600 hover:text-red-800 font-semibold"
+                    className="ml-2 text-red-600 hover:text-red-800 font-semibold text-lg"
                   >
                     ✕
                   </button>
@@ -164,24 +160,26 @@ function CartPage() {
             ))}
           </div>
 
-          <div className="mt-8 bg-white p-5 rounded-lg shadow-sm flex justify-between items-center">
+          <div className="mt-10 bg-white rounded-2xl p-6 shadow-md flex flex-col sm:flex-row justify-between items-center border border-gray-100">
             <p className="text-lg font-semibold text-gray-700">Tổng cộng:</p>
-            <h3 className="text-2xl font-bold text-emerald-600">{total}₫</h3>
+            <h3 className="text-3xl font-bold text-emerald-600 mt-2 sm:mt-0">
+              {total.toLocaleString()}₫
+            </h3>
           </div>
 
-          <div className="flex justify-between mt-6">
+          <div className="flex flex-col sm:flex-row justify-between gap-4 mt-8">
             <button
               onClick={handleClearCart}
-              className="bg-red-500 text-white px-6 py-3 rounded-lg font-semibold hover:bg-red-600 transition"
+              className="w-full sm:w-auto bg-gradient-to-r from-red-400 to-red-500 hover:from-red-500 hover:to-red-600 text-white px-6 py-3 rounded-lg font-semibold shadow-md transition"
             >
               🗑️ Xóa toàn bộ
             </button>
 
             <button
               onClick={handleCheckout}
-              className="bg-emerald-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-emerald-700 transition"
+              className="w-full sm:w-auto bg-gradient-to-r from-emerald-400 to-emerald-500 hover:from-emerald-500 hover:to-emerald-600 text-white px-6 py-3 rounded-lg font-semibold shadow-md transition"
             >
-              Mua Hàng
+              💳 Thanh toán
             </button>
           </div>
         </div>

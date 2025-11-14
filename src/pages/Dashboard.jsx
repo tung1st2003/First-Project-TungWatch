@@ -3,45 +3,41 @@ import Sidebar from "../components/Sidebar";
 import api from "../Api/Api";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
+
 function Dashboard() {
   const [users, setUsers] = useState(0);
   const [products, setProducts] = useState(0);
   const [orders, setOrders] = useState(0);
   const [revenue, setRevenue] = useState(0);
   const navigate = useNavigate();
+
   useEffect(() => {
-    const fetchData = async () => {
+    const load = async () => {
       try {
-        // Users
-        const resUsers = await api.get("/users/get-all-users");
-        setUsers(resUsers.data.data.length);
+        const u = await api.get("/users/get-all-users");
+        setUsers(u.data.data.length);
 
-        // Products
-        const resProducts = await api.get("/products/get-all-products");
-        setProducts(resProducts.data.data.length);
+        const p = await api.get("/products/get-all-products");
+        setProducts(p.data.data.length);
 
-        // Orders + Revenue
-        const resOrders = await api.get(
-          "/orders/search?pageNo=0&pageSize=9999"
-        );
-        const orderData = resOrders.data.data;
-        setOrders(orderData.totalElements);
-
-        let total = 0;
-        orderData.content.forEach((o) => {
-          if (o.totalPrice) total += o.totalPrice;
+        const o = await api.get("/orders/search", {
+          params: { pageNo: 0, pageSize: 9999 },
         });
-        setRevenue(total);
+        const od = o.data.data;
+        setOrders(od.totalElements || od.content?.length || 0);
+
+        const r = await api.get("/orders/total-amount");
+        setRevenue(r.data.data.totalAmountAllPayments || 0);
       } catch (err) {
-        console.error("Lỗi lấy dữ liệu Dashboard:", err);
+        console.error("Dashboard error:", err);
       }
     };
 
-    fetchData();
+    load();
   }, []);
 
   return (
-    <div className="flex min-h-screen bg-gray-100">
+    <div className="flex min-h-screen mt-10 bg-gray-100">
       <Sidebar />
 
       <div className="flex-1 p-6">
@@ -49,7 +45,7 @@ function Dashboard() {
           Dashboard
         </h1>
 
-        <div className=" grid grid-cols-1 sm:grid-cols-2 lg:grid-cols- gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-6">
           <Card
             label="Người dùng"
             value={users}
@@ -66,10 +62,11 @@ function Dashboard() {
             label="Đơn hàng"
             value={orders}
             color="from-yellow-400 to-yellow-600"
+            onClick={() => navigate("/orderManage")}
           />
           <Card
             label="Doanh thu"
-            value={revenue.toLocaleString() + " ₫"}
+            value={revenue.toLocaleString("vi-VN") + " ₫"}
             color="from-red-400 to-red-600"
           />
         </div>
@@ -77,6 +74,7 @@ function Dashboard() {
     </div>
   );
 }
+
 function Card({ label, value, color, onClick }) {
   return (
     <motion.div
@@ -86,10 +84,10 @@ function Card({ label, value, color, onClick }) {
       whileHover={{ scale: 1.05 }}
       whileTap={{ scale: 0.95 }}
       transition={{ type: "spring", stiffness: 200, damping: 15 }}
-      className={`cursor-pointer bg-gradient-to-r ${color} h-60 text-white shadow-lg rounded-xl p-6`}
+      className={`cursor-pointer bg-gradient-to-r ${color} h-60 text-white shadow-lg rounded-xl p-6 flex flex-col justify-center`}
     >
       <p className="text-2xl font-medium opacity-90">{label}</p>
-      <h2 className="text-3xl font-bold mt-2">{value}</h2>
+      <h2 className="text-4xl font-bold mt-2">{value}</h2>
     </motion.div>
   );
 }
